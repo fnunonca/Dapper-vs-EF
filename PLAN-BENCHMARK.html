@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Plan de benchmarks reproducibles de EF Core y Dapper con .NET 10, BenchmarkDotNet y SQL Server en Docker.">
+<title>Plan de benchmark · EF Core vs. Dapper</title>
+<style>
+:root { color-scheme: light; --ink:#192a3a; --muted:#526476; --accent:#096b69; --line:#dce5e8; --paper:#fff; }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:#f3f6f7; color:var(--ink); font:16px/1.75 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+a { color:var(--accent); text-underline-offset:3px; }
+a:hover { color:#064d4c; }
+:focus-visible { outline:3px solid #d48b27; outline-offset:4px; }
+.skip { position:absolute; top:-5rem; left:1rem; padding:.5rem 1rem; background:white; z-index:5; }
+.skip:focus { top:1rem; }
+.layout { max-width:1560px; margin:auto; display:grid; grid-template-columns:270px minmax(0,1fr); gap:42px; padding:40px 36px 80px; }
+aside { position:sticky; top:32px; align-self:start; max-height:calc(100vh - 64px); overflow:auto; padding:10px 0; }
+.brand { font-size:.74rem; font-weight:800; letter-spacing:.14em; color:var(--accent); text-transform:uppercase; }
+.aside-title { font-size:1.45rem; line-height:1.3; margin:12px 0 24px; letter-spacing:-.035em; }
+nav { display:grid; gap:3px; border-left:1px solid var(--line); }
+nav a { text-decoration:none; color:var(--muted); font-size:.86rem; line-height:1.5; padding:9px 15px; border-left:2px solid transparent; margin-left:-1px; }
+nav a:hover, nav a:focus-visible { background:#e6eeee; border-left-color:var(--accent); color:var(--accent); }
+.source { margin-top:25px; font-size:.8rem; color:var(--muted); }
+main { min-width:0; background:var(--paper); border:1px solid var(--line); border-radius:16px; padding:48px clamp(22px,4vw,64px); box-shadow:0 12px 45px #19334506; }
+.document-label { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:24px; }
+.document-label span { border:1px solid #cfe2df; border-radius:5px; padding:3px 9px; color:var(--accent); font-size:.7rem; font-weight:700; letter-spacing:.04em; }
+h1,h2,h3 { line-height:1.25; color:#122d40; }
+h1 { font-size:clamp(2rem,3.5vw,3.1rem); letter-spacing:-.045em; margin:0 0 28px; max-width:950px; }
+h2 { margin:54px 0 22px; padding-top:28px; border-top:1px solid var(--line); font-size:1.55rem; letter-spacing:-.025em; }
+h3 { margin:32px 0 16px; font-size:1.15rem; }
+p { margin:0 0 20px; }
+article > h1 + p { font-size:1.12rem; color:#40586b; }
+article > h1 + p + p { border-left:3px solid #d5a256; background:#fcf8f0; padding:14px 18px; font-size:.92rem; }
+ul,ol { padding-left:25px; margin:0 0 24px; }
+li { padding-left:3px; margin-bottom:10px; }
+.table-scroll { overflow:auto; margin:24px 0; border:1px solid var(--line); border-radius:8px; }
+table { border-collapse:collapse; width:100%; font-size:.86rem; line-height:1.6; }
+th { background:#edf4f4; color:#1b4f52; text-align:left; font-weight:700; }
+th,td { padding:13px 16px; vertical-align:top; border-bottom:1px solid var(--line); min-width:150px; }
+tbody tr:last-child td { border-bottom:0; }
+tbody tr:nth-child(even) { background:#fafcfc; }
+code { font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace; font-size:.86em; background:#edf2f5; padding:2px 5px; border-radius:4px; overflow-wrap:anywhere; }
+pre { padding:22px; border-radius:8px; background:#172a3a; color:#e3edf2; overflow:auto; line-height:1.7; margin:24px 0; }
+pre code { background:none; padding:0; border-radius:0; font-size:.8rem; overflow-wrap:normal; }
+.check-item { list-style:none; margin-left:-25px; padding:11px 14px; border-bottom:1px solid var(--line); font-size:.94rem; }
+footer { margin-top:40px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:.8rem; }
+@media (max-width:1000px) { .layout { grid-template-columns:210px minmax(0,1fr); gap:22px; padding:24px 20px; } main { padding:32px 25px; } }
+@media (max-width:760px) { .layout { display:block; padding:20px 12px; } aside { position:static; max-height:none; padding:8px 10px 25px; } .aside-title { margin:8px 0 16px; } nav { grid-template-columns:repeat(2,minmax(0,1fr)); } nav a { padding:7px 10px; } .source { margin-top:16px; } main { padding:28px 20px; border-radius:10px; } h2 { margin-top:38px; } }
+@media (max-width:420px) { nav { grid-template-columns:1fr; } }
+@media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print {
+ @page { size:A4; margin:16mm 12mm; }
+ body { background:white; color:#111; font-size:10pt; line-height:1.5; }
+ .layout { display:block; padding:0; max-width:none; }
+ aside,.skip,.document-label,footer { display:none; }
+ main { padding:0; border:0; border-radius:0; box-shadow:none; }
+ h1 { font-size:24pt; } h2 { font-size:16pt; margin-top:24pt; padding-top:12pt; } h3 { font-size:12pt; }
+ h1,h2,h3 { break-after:avoid; } p,li { orphans:3; widows:3; }
+ a { color:inherit; } pre { background:#f1f3f4; color:#111; white-space:pre-wrap; padding:10px; }
+ pre code { font-size:8pt; overflow-wrap:anywhere; } .table-scroll { overflow:visible; border:0; }
+ table { font-size:8pt; table-layout:fixed; } th,td { min-width:0; padding:7px; overflow-wrap:anywhere; } thead { display:table-header-group; } tr { break-inside:avoid; }
+}
+</style>
+</head>
+<body>
+<!-- Fuente: PLAN-BENCHMARK.md; SHA-256: 774c90995f15ff4a4073d8c977332128b53115bed0ae90e81b23bab8fdaf2d3a -->
+<a class="skip" href="#contenido">Ir al contenido</a>
+<div class="layout">
+<aside aria-label="Navegación del documento">
+<div class="brand">Plan de ingeniería</div>
+<div class="aside-title">EF Core<br>vs. Dapper</div>
+<nav aria-label="Índice de secciones"><a href="#1-alcance-y-decisiones">1. Alcance y decisiones</a>
+<a href="#2-hipotesis-derivadas-del-readme">2. Hipótesis derivadas del README</a>
+<a href="#3-estructura-y-dependencias">3. Estructura y dependencias</a>
+<a href="#4-sql-server-en-docker">4. SQL Server en Docker</a>
+<a href="#5-modelo-y-datos-reproducibles">5. Modelo y datos reproducibles</a>
+<a href="#6-matriz-de-benchmarks">6. Matriz de benchmarks</a>
+<a href="#7-protocolo-para-una-comparacion-justa">7. Protocolo para una comparación justa</a>
+<a href="#8-metricas-y-reporte">8. Métricas y reporte</a>
+<a href="#9-fases-y-criterios-de-salida">9. Fases y criterios de salida</a>
+<a href="#10-comandos-previstos">10. Comandos previstos</a>
+<a href="#11-checklist-de-aceptacion-final">11. Checklist de aceptación final</a></nav>
+<p class="source"><a href="PLAN-BENCHMARK.md">Ver Markdown original</a></p>
+</aside>
+<main id="contenido">
+<div class="document-label"><span>.NET 10</span><span>SQL SERVER</span><span>BENCHMARKDOTNET</span></div>
+<article><h1 id="plan-benchmark-de-ef-core-vs-dapper-con-net-10-y-sql-server">Plan: benchmark de EF Core vs. Dapper con .NET 10 y SQL Server</h1>
+<p>Crear una solución <code>DapperVsEf.slnx</code> con proyectos <code>net10.0</code>, BenchmarkDotNet y una instancia reproducible de SQL Server en Docker. El objetivo es medir tiempo y asignaciones de memoria de operaciones equivalentes, y contrastar las hipótesis del <a href="README.md">README</a> con evidencia del entorno utilizado.</p>
+<p>Este documento define trabajo por implementar. No contiene resultados de benchmarks ni implica que la solución o el contenedor ya existan.</p>
+<h2 id="1-alcance-y-decisiones">1. Alcance y decisiones</h2>
+<div aria-label="Tabla del plan; desplazamiento horizontal" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Elemento</th>
+<th scope="col">Decisión propuesta</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Plataforma</td>
+<td>.NET 10, C# 14 y EF Core 10; fijar versiones exactas al implementar</td>
+</tr>
+<tr>
+<td>Solución</td>
+<td><code>DapperVsEf.slnx</code></td>
+</tr>
+<tr>
+<td>Base de datos</td>
+<td>SQL Server 2022 Developer en Docker, compatibilidad 160</td>
+</tr>
+<tr>
+<td>Ejecución</td>
+<td>Aplicación de consola en el host; SQL Server en un contenedor local</td>
+</tr>
+<tr>
+<td>Medición</td>
+<td>BenchmarkDotNet, compilación Release, métodos asíncronos</td>
+</tr>
+<tr>
+<td>Acceso a datos</td>
+<td>EF Core con proveedor SQL Server y Dapper; ambos con la misma versión de <code>Microsoft.Data.SqlClient</code></td>
+</tr>
+<tr>
+<td>Esquema</td>
+<td>Scripts SQL versionados como única fuente del esquema; EF mapea ese esquema</td>
+</tr>
+<tr>
+<td>Validación</td>
+<td>Pruebas de integración xUnit contra SQL Server real</td>
+</tr>
+<tr>
+<td>Primera entrega</td>
+<td>Lecturas por ID, paginación y reporte de tiempo/memoria</td>
+</tr>
+<tr>
+<td>Entrega completa</td>
+<td>Relaciones, escrituras individuales, lotes y operaciones por conjuntos</td>
+</tr>
+</tbody>
+</table></div>
+<p>EF Core 10 requiere .NET 10. El SDK 10 genera soluciones <code>.slnx</code> por defecto; se utilizará igualmente <code>--format slnx</code> para expresar la intención. Fuentes: <a href="https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-10.0/whatsnew">requisitos de EF Core 10</a> y <a href="https://learn.microsoft.com/en-us/dotnet/core/compatibility/sdk/10.0/dotnet-new-sln-slnx-default">formato de soluciones del SDK</a>.</p>
+<p>Se propone una arquitectura pequeña, orientada al experimento. La comparación requiere EF Core, LINQ y SQL parametrizado, por lo que las convenciones de una API empresarial basada exclusivamente en Dapper y procedimientos almacenados no aplican a este laboratorio. No se necesita una API HTTP ni seis capas para medir el acceso a datos.</p>
+<p>Native AOT, Dapper.AOT, arranque en frío, streaming y concurrencia quedan como ampliaciones independientes. No se mezclarán con los resultados de ejecución JIT y cachés calientes de la primera entrega.</p>
+<h2 id="2-hipotesis-derivadas-del-readme">2. Hipótesis derivadas del README</h2>
+<p>Los porcentajes y ganadores indicados en el README son hipótesis, no criterios de aceptación. Un resultado distinto también es válido si el experimento es correcto.</p>
+<div aria-label="Tabla del plan; desplazamiento horizontal" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Hipótesis</th>
+<th scope="col">Experimento</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dapper tiene menor sobrecarga en consultas pequeñas</td>
+<td>Consulta por ID con contrato y columnas idénticos</td>
+</tr>
+<tr>
+<td>Dapper se aproxima al costo de ADO.NET directo</td>
+<td>Piso <code>SqlCommand</code> + <code>SqlDataReader</code> escrito a mano en consulta por ID y página</td>
+</tr>
+<tr>
+<td>EF reduce la diferencia en lecturas optimizadas</td>
+<td>Proyección a DTO, consulta compilada y pooling medidos por separado</td>
+</tr>
+<tr>
+<td>El tracking añade costo, creciente con el volumen</td>
+<td>Misma consulta de entidades con tracking y <code>AsNoTracking()</code>, por ID y en 1.000 y 10.000 filas</td>
+</tr>
+<tr>
+<td>Los grafos dependen de la estrategia de carga</td>
+<td>JOIN con deduplicación, <code>Include</code> y consultas divididas</td>
+</tr>
+<tr>
+<td>Las escrituras con tracking tienen mayor costo</td>
+<td>Inserción individual y lote transaccional con <code>SaveChangesAsync</code></td>
+</tr>
+<tr>
+<td>Las operaciones por conjuntos pueden acercarse</td>
+<td>SQL <code>UPDATE</code>/<code>DELETE</code> contra <code>ExecuteUpdateAsync</code>/<code>ExecuteDeleteAsync</code></td>
+</tr>
+<tr>
+<td>El SQL explícito puede reducir diferencias</td>
+<td>Mismo SQL parametrizado mediante Dapper y <code>Database.SqlQuery&lt;T&gt;()</code></td>
+</tr>
+<tr>
+<td>El batching puede dominar el costo de insertar un lote</td>
+<td>Dapper secuencial, Dapper con TVP y batching de EF, registrando viajes a SQL Server</td>
+</tr>
+<tr>
+<td>La traducción de colecciones afecta planes y reutilización</td>
+<td>Listas de IDs con cardinalidad fija y variable; SQL y planes observados</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="3-estructura-y-dependencias">3. Estructura y dependencias</h2>
+<pre><code class="language-text">DapperVsEf.slnx
+global.json
+Directory.Build.props
+Directory.Packages.props
+compose.yaml
+.env.example
+src/
+  DapperVsEf.Contracts/          # Entidades, DTOs y parámetros compartidos
+  DapperVsEf.Data/               # DbContext, consultas EF y consultas Dapper
+tools/
+  DapperVsEf.Database/           # Consola: esquema, seed y verificación
+benchmarks/
+  DapperVsEf.Benchmarks/         # Runner, configuración y clases por escenario
+tests/
+  DapperVsEf.IntegrationTests/   # Equivalencia funcional y estado de escrituras
+sql/
+  001-schema.sql
+  002-indexes.sql
+  003-table-types.sql            # Tipo dbo.ProductInsertType para inserts con TVP
+scripts/
+  benchmark.sh                  # Preparación y ejecución secuencial
+docs/
+  results/                      # Informes seleccionados y manifiesto del entorno
+</code></pre>
+<p><code>Data</code> depende de <code>Contracts</code>. El runner y las pruebas dependen de ambos. La herramienta de base de datos utiliza <code>SqlClient</code> y los scripts SQL; no depende de un ORM para crear o poblar el esquema. No habrá un repositorio genérico que oculte qué consulta se está midiendo.</p>
+<p>Paquetes previstos: <code>BenchmarkDotNet</code>, <code>Dapper</code>, <code>Microsoft.EntityFrameworkCore.SqlServer</code>, <code>Microsoft.Data.SqlClient</code>, xUnit y su integración con <code>dotnet test</code>. Seleccionar versiones estables compatibles con .NET 10, centralizarlas en <code>Directory.Packages.props</code> y versionar los archivos de bloqueo NuGet. Fijar el SDK en <code>global.json</code>; no usar versiones flotantes en una corrida publicada.</p>
+<h2 id="4-sql-server-en-docker">4. SQL Server en Docker</h2>
+<p>Crear <code>compose.yaml</code> con estas características:</p>
+<ul>
+<li>Imagen oficial <code>mcr.microsoft.com/mssql/server</code>, variante SQL Server 2022. Al implementar, seleccionar un CU y fijar su digest; registrar también <code>SELECT @@VERSION</code>.</li>
+<li><code>ACCEPT_EULA=Y</code>, <code>MSSQL_PID=Developer</code> y contraseña desde <code>MSSQL_SA_PASSWORD</code> en un <code>.env</code> local ignorado por Git. <code>.env.example</code> documentará las variables sin credenciales reales.</li>
+<li>Puerto del host configurable, enlazado a <code>127.0.0.1</code>; volumen persistente para <code>/var/opt/mssql</code>.</li>
+<li>Healthcheck con una consulta <code>SELECT 1</code>, comprobando la ubicación de <code>sqlcmd</code> en la imagen seleccionada. <code>docker compose up -d --wait</code> debe esperar disponibilidad real.</li>
+<li>Presupuesto inicial propuesto: 2 CPU y 4 GiB para el contenedor, con memoria máxima de SQL Server por debajo del límite. Registrar límites efectivos y recursos del host; ajustarlos antes de fijar el entorno de comparación.</li>
+<li>Runner y contenedor comparten el host y compiten por CPU. Fijar los núcleos del contenedor con <code>cpuset</code> y ejecutar el runner con afinidad a núcleos distintos; registrar ambas asignaciones en el manifiesto.</li>
+<li>Bases separadas <code>DapperVsEfBench</code> y <code>DapperVsEfTests</code>. La herramienta de preparación aplicará scripts y seed explícitamente; no asumirá ejecución automática de scripts al iniciar la imagen.</li>
+</ul>
+<p>El runner leerá <code>BENCHMARK_CONNECTION_STRING</code> del entorno; las pruebas usarán <code>TEST_CONNECTION_STRING</code>. La carga de <code>.env</code> por Compose no exporta esas variables al proceso .NET: el script de ejecución deberá resolverlo y transmitirlas a los procesos hijos de BenchmarkDotNet sin imprimir secretos. Para el certificado local del contenedor se documentará <code>Encrypt=True;TrustServerCertificate=True</code> como configuración de laboratorio.</p>
+<p>SQL Server en contenedores requiere un entorno compatible x86-64. Si el equipo es ARM, usar un host x86-64 y reportar la latencia de red; evitar publicar emulación como referencia comparable. Véase la <a href="https://learn.microsoft.com/en-us/sql/linux/install-upgrade/quickstart-install-docker?view=sql-server-ver16">guía oficial de contenedores de SQL Server</a>.</p>
+<h2 id="5-modelo-y-datos-reproducibles">5. Modelo y datos reproducibles</h2>
+<p>Usar un dominio de ventas que permita consultas simples y relaciones:</p>
+<div aria-label="Tabla del plan; desplazamiento horizontal" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Tabla</th>
+<th scope="col">Campos principales</th>
+<th scope="col">Índices propuestos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Customers</code></td>
+<td><code>Id</code>, <code>Name</code>, <code>Email</code></td>
+<td>PK <code>Id</code></td>
+</tr>
+<tr>
+<td><code>Products</code></td>
+<td><code>Id</code>, <code>Name</code>, <code>CategoryId</code>, <code>Price</code>, <code>Stock</code></td>
+<td>PK; índices <code>(CategoryId, Id)</code> y <code>(Name, Id)</code> con columnas de proyección incluidas</td>
+</tr>
+<tr>
+<td><code>Orders</code></td>
+<td><code>Id</code>, <code>CustomerId</code>, <code>CreatedAt</code>, <code>Status</code></td>
+<td>PK; índice <code>(CustomerId, CreatedAt, Id)</code></td>
+</tr>
+<tr>
+<td><code>OrderItems</code></td>
+<td><code>Id</code>, <code>OrderId</code>, <code>ProductId</code>, <code>Quantity</code>, <code>UnitPrice</code></td>
+<td>PK; índice <code>OrderId</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Configurar las FK, longitudes de texto y tipos explícitamente: por ejemplo, <code>decimal(18,2)</code> y <code>datetime2</code>. Los parámetros SQL deben coincidir en tipo, longitud y precisión para evitar conversiones implícitas que alteren el plan.</p>
+<p>Para todo filtro de texto en Dapper, usar <code>DbString</code> con <code>Value</code>, <code>Length</code>, <code>IsAnsi</code> e <code>IsFixedLength</code> explícitos. Por ejemplo, <code>Products.Name</code> será <code>nvarchar(100)</code> y EF lo mapeará con <code>HasMaxLength(100).IsUnicode(true)</code>:</p>
+<pre><code class="language-csharp">new { Name = new DbString { Value = name, Length = 100, IsAnsi = false, IsFixedLength = false } }
+</code></pre>
+<p>Para <code>varchar</code>, usar <code>IsAnsi = true</code>; para <code>char</code>/<code>nchar</code>, ajustar también <code>IsFixedLength</code>. No confiar en la inferencia de strings de objetos anónimos: puede producir tamaño 4.000 en lugar del declarado. La pasada diagnóstica capturará <code>SqlDbType</code>, <code>Size</code>, <code>Precision</code> y <code>Scale</code> de los comandos efectivos de ambos ORM, incluidos valores nulos y límites de longitud. La equivalencia se verificará contra los parámetros realmente enviados por EF. Véase la <a href="https://raw.githubusercontent.com/DapperLib/Dapper/main/Dapper/DbString.cs">implementación de DbString</a>.</p>
+<p>El seed tendrá semilla fija <code>42</code>, fecha de referencia constante y distribución documentada de categorías, estados y clientes. Se puede utilizar <code>SqlBulkCopy</code> para prepararlo; su tiempo queda fuera de las mediciones.</p>
+<div aria-label="Tabla del plan; desplazamiento horizontal" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Perfil</th>
+<th scope="col" style="text-align: right;">Clientes</th>
+<th scope="col" style="text-align: right;">Productos</th>
+<th scope="col" style="text-align: right;">Pedidos</th>
+<th scope="col" style="text-align: right;">Detalles</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Smoke</td>
+<td style="text-align: right;">100</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">5.000</td>
+</tr>
+<tr>
+<td>Standard</td>
+<td style="text-align: right;">10.000</td>
+<td style="text-align: right;">100.000</td>
+<td style="text-align: right;">100.000</td>
+<td style="text-align: right;">500.000</td>
+</tr>
+<tr>
+<td>Large, opcional</td>
+<td style="text-align: right;">100.000</td>
+<td style="text-align: right;">1.000.000</td>
+<td style="text-align: right;">1.000.000</td>
+<td style="text-align: right;">5.000.000</td>
+</tr>
+</tbody>
+</table></div>
+<p>Preparar un perfil por ejecución completa. Registrar conteos y checksum de contenido; actualizar estadísticas después de sembrar. El reset deberá limitarse a las bases del laboratorio y exigir una opción explícita, evitando cambios accidentales sobre otra conexión.</p>
+<h2 id="6-matriz-de-benchmarks">6. Matriz de benchmarks</h2>
+<p>Cada fila representa una familia con su propia línea base Dapper. Comparar únicamente métodos con el mismo contrato de salida, parámetros y volumen de trabajo. Cuando haya varias estrategias Dapper, identificar explícitamente cuál se usa como baseline y publicar todas las variantes con su nombre.</p>
+<div aria-label="Tabla del plan; desplazamiento horizontal" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Familia</th>
+<th scope="col">Parámetros</th>
+<th scope="col">Dapper</th>
+<th scope="col">EF Core</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Producto por ID, entidad</td>
+<td>ID existente y ausente</td>
+<td><code>QuerySingleOrDefaultAsync&lt;Product&gt;</code></td>
+<td>Tracking y <code>AsNoTracking</code>, mismo modelo</td>
+</tr>
+<tr>
+<td>Producto por ID, DTO</td>
+<td>ID existente y ausente</td>
+<td>SQL con columnas explícitas</td>
+<td>Proyección LINQ; luego compilada y pooling</td>
+</tr>
+<tr>
+<td>Productos por nombre</td>
+<td>Igualdad; texto existente y ausente</td>
+<td>SQL con <code>DbString</code> y orden por ID</td>
+<td><code>Where</code> y proyección, mapeo <code>nvarchar(100)</code></td>
+</tr>
+<tr>
+<td>Productos por lista de IDs</td>
+<td>10 y 100 IDs; distribución dispersa determinista</td>
+<td><code>WHERE Id IN @Ids</code>, expansión de parámetros</td>
+<td><code>ids.Contains(p.Id)</code>, traducción predeterminada de EF Core 10</td>
+</tr>
+<tr>
+<td>Página de productos</td>
+<td>Tamaños 20 y 100; offset 0 y 1.000</td>
+<td>SQL con <code>ORDER BY Id</code></td>
+<td><code>Where</code>, <code>OrderBy</code>, <code>Skip</code>, <code>Take</code>, proyección</td>
+</tr>
+<tr>
+<td>Lectura de volumen, DTO</td>
+<td>100, 1.000 y 10.000 filas</td>
+<td>Resultado completamente materializado</td>
+<td>Proyección a la misma colección DTO</td>
+</tr>
+<tr>
+<td>Lectura de volumen, entidad</td>
+<td>1.000 y 10.000 filas</td>
+<td><code>QueryAsync&lt;Product&gt;</code> completamente materializado</td>
+<td>Entidades con tracking y con <code>AsNoTracking</code>, mismo modelo</td>
+</tr>
+<tr>
+<td>SQL idéntico</td>
+<td>ID y página</td>
+<td>SQL parametrizado</td>
+<td><code>Database.SqlQuery&lt;T&gt;()</code> con SQL y parámetros equivalentes</td>
+</tr>
+<tr>
+<td>Pedido con detalles</td>
+<td>1 y 100 pedidos, orden estable</td>
+<td>Multi-mapping y deduplicación</td>
+<td><code>Include</code> con consulta única y <code>AsSplitQuery</code></td>
+</tr>
+<tr>
+<td>Insert individual</td>
+<td>1 producto; devuelve ID generado</td>
+<td><code>INSERT ... OUTPUT INSERTED.Id</code></td>
+<td><code>Add</code> y <code>SaveChangesAsync</code>, devuelve ID</td>
+</tr>
+<tr>
+<td>Insert por lote</td>
+<td>100 y 1.000 productos; devuelve cantidad</td>
+<td>Variantes <code>DapperLoop</code> y <code>DapperTvp</code>; transacción única por lote</td>
+<td><code>AddRange</code> y <code>SaveChangesAsync</code>, batching del proveedor</td>
+</tr>
+<tr>
+<td>Update individual</td>
+<td>Leer producto, cambiar precio, persistir</td>
+<td>SELECT + UPDATE</td>
+<td>Consulta con tracking + <code>SaveChangesAsync</code></td>
+</tr>
+<tr>
+<td>Update por conjunto</td>
+<td>100 y 1.000 filas calificadas</td>
+<td>Un <code>UPDATE</code></td>
+<td><code>ExecuteUpdateAsync</code></td>
+</tr>
+<tr>
+<td>Delete por conjunto</td>
+<td>100 y 1.000 filas calificadas</td>
+<td>Un <code>DELETE</code></td>
+<td><code>ExecuteDeleteAsync</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Para grafos, ambos métodos devolverán un DTO de pedido con sus detalles, sin duplicados y con orden estable. Incluir el costo de ensamblar ese resultado; registrar consultas y viajes a la base porque <code>AsSplitQuery</code> cambia la estrategia.</p>
+<h3 id="piso-adonet">Piso ADO.NET</h3>
+<p>Las familias "Producto por ID, DTO" y "Página de productos" incluirán una variante <code>AdoNet</code>: <code>SqlCommand</code> con parámetros tipados y <code>SqlDataReader</code> leído por ordinal, escrita a mano, con el mismo SQL, contrato de salida y frontera de medición que la variante Dapper. Su función es estimar el costo del viaje a SQL Server y de la lectura mínima, para separar ese costo de la sobrecarga de cada ORM.</p>
+<p>Dapper sigue siendo el baseline de cada familia. La variante <code>AdoNet</code> se publica como referencia: el informe calculará la sobrecarga absoluta de cada variante como <code>tiempo variante − tiempo AdoNet</code>, con su dispersión. Si esa diferencia es menor que el ruido, se reportará como "no concluyente". No extender el piso a las demás familias salvo que una diferencia observada lo justifique.</p>
+<h3 id="inserciones-por-lote-separar-estrategias-de-envio">Inserciones por lote: separar estrategias de envío</h3>
+<p>Incluir estas tres variantes obligatorias bajo el mismo contrato de cantidad insertada y atomicidad:</p>
+<div aria-label="Tabla del plan; desplazamiento horizontal" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Variante</th>
+<th scope="col">Estrategia</th>
+<th scope="col">Qué registrar</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DapperLoop</code> (baseline de la familia)</td>
+<td><code>ExecuteAsync(sql, items, tx)</code>, ejecución secuencial por fila</td>
+<td>N ejecuciones DML para N filas, además del control transaccional</td>
+</tr>
+<tr>
+<td><code>DapperTvp</code></td>
+<td>Un parámetro <code>dbo.ProductInsertType</code> y un <code>INSERT ... SELECT FROM @Rows</code></td>
+<td>Un comando DML para el lote completo, además del control transaccional</td>
+</tr>
+<tr>
+<td><code>EfSaveChanges</code></td>
+<td><code>AddRange</code> y <code>SaveChangesAsync</code></td>
+<td>Batches, comandos, parámetros y viajes efectivos</td>
+</tr>
+</tbody>
+</table></div>
+<p>El tipo TVP tendrá las columnas insertables y sus mismos tipos SQL. Enviarlo mediante <code>AsTableValuedParameter("dbo.ProductInsertType")</code>; devolver el conteo mediante <code>SELECT @@ROWCOUNT</code> inmediatamente después del INSERT. Incluir en la medición la construcción del payload TVP, de los parámetros Dapper y de las entidades EF desde una entrada común preparada fuera del cronómetro. La generación aleatoria de datos seguirá excluida.</p>
+<p>TVP reduce viajes, pero cambia también el trabajo del servidor y no dispone de estadísticas de columnas. Compararlo con EF mide estrategias completas; no atribuir toda diferencia al ChangeTracker. Registrar asimismo la devolución de claves generadas que EF necesite internamente. Fuente: <a href="https://learn.microsoft.com/en-us/sql/relational-databases/tables/use-table-valued-parameters-database-engine">parámetros con valores de tabla en SQL Server</a>.</p>
+<p>EF agrupa operaciones según el proveedor, su configuración y límites. SQL Server tiene un máximo de batch predeterminado documentado de 42 sentencias en EF; no inferir de ello un número fijo de viajes para los INSERT. Capturar el SQL efectivo y registrar <code>MinBatchSize</code>/<code>MaxBatchSize</code>. Fuente: <a href="https://learn.microsoft.com/en-us/ef/core/performance/efficient-updating">batching de EF Core</a>.</p>
+<p>No llamar “bulk insert” a <code>DapperLoop</code>: una colección de parámetros implica ejecuciones repetidas. La comparación de esta variante contra EF se etiquetará como secuencial frente a batching. Las API de Dapper están documentadas en su <a href="https://github.com/DapperLib/Dapper">repositorio oficial</a>.</p>
+<p>Una variante adicional con <code>VALUES</code> múltiples deberá dividir el lote según columnas y parámetros totales, respetando el límite de 2.100 parámetros y el de filas de esa sintaxis. No prometer un solo viaje para 1.000 filas con múltiples columnas parametrizadas. TVP será la variante obligatoria de un solo envío DML; <code>SqlBulkCopy</code> seguirá como ampliación independiente.</p>
+<h3 id="listas-de-ids-cardinalidad-y-cache-de-planes">Listas de IDs: cardinalidad y caché de planes</h3>
+<p>Ambos métodos devolverán los mismos <code>ProductDto</code>, ordenados por <code>Id</code>, sin repetir filas por IDs duplicados. Preparar las listas fuera del método medido. Usar 10 y 100 IDs distintos existentes para rendimiento; comprobar también listas vacías, duplicados, ausentes y mezclas en las pruebas de corrección.</p>
+<p>En EF Core 10, la traducción predeterminada usa parámetros escalares y puede rellenar la lista repitiendo valores para reducir formas distintas de SQL. Añadir una variante EF con traducción JSON/<code>OPENJSON</code> mediante la configuración soportada por la versión fijada; documentar el modo efectivo. Fuente: <a href="https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-10.0/whatsnew#improved-translation-for-parameterized-collection">traducción de colecciones en EF Core 10</a>.</p>
+<p>No asumir que valores distintos contaminan la caché: con expansión parametrizada, la forma puede mantenerse a cardinalidad fija. Realizar una pasada diagnóstica separada con secuencias reproducibles: primero cambiar valores manteniendo longitud, luego variar longitudes de 1 a 100. Registrar opciones de expansión/relleno de Dapper y EF, SQL normalizado, cantidad real de parámetros, planes reutilizados, compilaciones y filas estimadas frente a reales. Correlacionar las consultas del experimento con Query Store o las DMV; no deducir reutilización únicamente del texto SQL ni vaciar la caché global. Los casos de 10 y 100 IDs por sí solos no demuestran el efecto sobre la caché.</p>
+<p>Para aislar optimizaciones, comenzar con EF sin pooling; agregar después consulta compilada, pooling y finalmente ambas. Crear el delegado compilado fuera del método medido. El pooling de contextos es distinto del pooling de conexiones. Una proyección que solo devuelve valores DTO no rastrea entidades; medir tracking sobre entidades completas. Referencia: <a href="https://learn.microsoft.com/en-us/ef/core/performance/advanced-performance-topics">rendimiento avanzado de EF Core</a>.</p>
+<p>La variante SQL utilizará parámetros, sin concatenar valores, y consumirá todo el resultado antes de terminar. Referencia: <a href="https://learn.microsoft.com/en-us/ef/core/querying/sql-queries">consultas SQL en EF Core</a>.</p>
+<h2 id="7-protocolo-para-una-comparacion-justa">7. Protocolo para una comparación justa</h2>
+<h3 id="frontera-de-medicion">Frontera de medición</h3>
+<p>La medición principal incluirá crear/adquirir y liberar el contexto o conexión por operación, abrir la conexión desde el pool, ejecutar SQL y materializar el resultado. EF no reutilizará un contexto entre invocaciones. Las opciones y factories se prepararán fuera del método medido.</p>
+<p>Usar APIs asíncronas en ambos lados, misma cadena de conexión, timeout, aislamiento y política de reintentos. No usar <code>FindAsync</code> para introducir aciertos en la caché del contexto. Devolver el resultado desde cada benchmark y esperar toda operación asíncrona.</p>
+<p>Crear esquema, generar datos, validar equivalencia y escribir logs quedan fuera del tiempo medido. El SQL y los planes de ejecución se capturarán en una pasada diagnóstica separada: diferencias de planes, índices o viajes a SQL Server explican costo total, no solo costo del ORM.</p>
+<h3 id="lecturas-y-entorno">Lecturas y entorno</h3>
+<ul>
+<li>Ejecutar Release sin depurador y sin otros benchmarks simultáneos. Mantener recursos, energía y carga del host estables.</li>
+<li>Usar calentamiento para JIT, modelo EF, consultas y cachés de SQL Server. Reportar explícitamente “estado caliente”; no vaciar cachés entre métodos.</li>
+<li>Empezar con la calibración de BenchmarkDotNet y revisar sus advertencias de duración y variabilidad. El modo Smoke valida ejecución, no sirve para sacar conclusiones.</li>
+<li>Repetir las corridas publicables al menos tres veces con el mismo manifiesto, alternando el orden de las familias mediante el script para detectar deriva temporal.</li>
+</ul>
+<p>Estas decisiones siguen las <a href="https://benchmarkdotnet.org/articles/guides/good-practices.html">buenas prácticas de BenchmarkDotNet</a>.</p>
+<h3 id="presupuesto-de-ejecucion">Presupuesto de ejecución</h3>
+<p>La matriz completa multiplica familias, variantes y parámetros, y cada corrida publicable se repite tres veces. Al cerrar la fase 3, medir la duración por caso con los dos escenarios implementados y proyectar el total de la matriz. Con esa proyección, fijar un presupuesto por corrida y decidir qué combinaciones se recortan antes de implementar las fases 4 y 5.</p>
+<p>Orden de recorte propuesto: primero combinaciones de parámetros redundantes (por ejemplo, offset y tamaño de página cruzados), luego la escalera de optimizaciones de EF fuera de las familias por ID y página. No recortar reduciendo iteraciones por debajo de lo que BenchmarkDotNet considera estable. Registrar en el informe qué combinaciones se excluyeron y por qué.</p>
+<h3 id="escrituras-y-restauracion">Escrituras y restauración</h3>
+<p>Las escrituras tendrán una configuración propia: <code>InvocationCount=1</code> y <code>UnrollFactor=1</code>. Antes de cada iteración se restaurará una partición de datos reservada, con cantidades y valores iniciales conocidos.</p>
+<p>El control transaccional depende de la familia:</p>
+<ul>
+<li>Insert individual y operaciones por conjunto: una sola sentencia en autocommit, sin transacción explícita en ningún lado. Es el comportamiento predeterminado de ambos: desde EF Core 7, <code>SaveChangesAsync</code> no abre una transacción cuando envía una única sentencia. Forzarla agregaría viajes de inicio y commit que diluyen la diferencia medida. Fuente: <a href="https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-7.0/whatsnew#unneeded-transactions-are-eliminated">novedades de EF Core 7</a>.</li>
+<li>Update individual: el SELECT y el UPDATE se ejecutan sin transacción explícita en ambos lados; el UPDATE queda en autocommit.</li>
+<li>Lotes: una transacción única por lote, abierta y confirmada dentro de la invocación medida, de modo que el costo de commit quede incluido en las tres estrategias. Dapper la abrirá explícitamente; EF usará la que <code>SaveChangesAsync</code> crea para varias sentencias.</li>
+</ul>
+<p>La pasada diagnóstica confirmará las operaciones transaccionales realmente enviadas por cada variante.</p>
+<p>El setup restaurará filas eliminadas, revertirá valores modificados y retirará inserciones previas; para inserts, los IDs generados no tienen que ser iguales, pero sí la cardinalidad inicial y el contrato. Validar el resultado fuera del cronómetro y restaurar también tras fallos. La preparación se aplicará durante calentamiento y medición, sin sembrar toda la base por operación.</p>
+<p>Las operaciones individuales pueden ser demasiado breves con este protocolo. Si hay ruido, aumentar muestras o definir un lote fijo de operaciones independientes por invocación, con su restauración y normalización explícitas. No presentar precisión falsa. BenchmarkDotNet advierte sobre estas limitaciones del <a href="https://benchmarkdotnet.org/articles/features/setup-and-cleanup.html">setup por iteración</a>.</p>
+<h2 id="8-metricas-y-reporte">8. Métricas y reporte</h2>
+<p>Activar <code>MemoryDiagnoser</code> y exportar Markdown, CSV y JSON. Registrar media, mediana, error, desviación, ratio contra Dapper, bytes asignados y colecciones GC. Las asignaciones corresponden al proceso cliente; no representan memoria de SQL Server ni memoria total residente. Referencia: <a href="https://benchmarkdotnet.org/articles/configs/diagnosers.html">diagnosticadores de BenchmarkDotNet</a>.</p>
+<p>Cada informe tendrá:</p>
+<ul>
+<li>Commit o identificación del código, SDK/runtime, paquetes resueltos, SO, CPU, RAM, arquitectura y versión de Docker.</li>
+<li>Imagen y digest, versión/configuración de SQL Server, recursos asignados, tamaño del dataset y checksum.</li>
+<li>Comando ejecutado, configuración de BenchmarkDotNet, límites medidos, parámetros, fecha y resultados originales.</li>
+<li>SQL, metadatos de parámetros, comandos DML, operaciones transaccionales y viajes a la base obtenidos por separado; explicación de diferencias observadas.</li>
+<li>Para lotes, estrategia de envío, tamaño de batch y payload; para listas de IDs, modo de traducción, cardinalidad, relleno y evidencia de reutilización de planes.</li>
+</ul>
+<p>Usar <code>ratio = tiempo variante / tiempo baseline Dapper</code>: mayor que 1 indica mayor tiempo de la variante en ese escenario. Para lotes, identificar <code>DapperLoop</code> como baseline y publicar además la comparación directa <code>EfSaveChanges / DapperTvp</code>. Publicar también diferencia absoluta y dispersión; una diferencia pequeña frente al ruido será “no concluyente”. No derivar p95 de solicitudes ni capacidad concurrente de estas mediciones secuenciales. Tampoco extrapolar un ganador universal a partir del promedio de operaciones diferentes.</p>
+<h2 id="9-fases-y-criterios-de-salida">9. Fases y criterios de salida</h2>
+<div aria-label="Tabla del plan; desplazamiento horizontal" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Fase</th>
+<th scope="col">Trabajo</th>
+<th scope="col">Criterio de salida</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Esqueleto</td>
+<td>Crear <code>.slnx</code>, proyectos, referencias y versiones fijadas</td>
+<td>Restore y build Release satisfactorios</td>
+</tr>
+<tr>
+<td>2. Infraestructura</td>
+<td>Compose, healthcheck, scripts, seed y perfiles</td>
+<td>Base recreable con mismos conteos/checksum</td>
+</tr>
+<tr>
+<td>3. Primer corte</td>
+<td>Implementar consultas por ID y página en ambos ORM y su piso ADO.NET; <code>scripts/benchmark.sh</code> con resolución de variables de entorno</td>
+<td>Pruebas de equivalencia, primera corrida Smoke y presupuesto de ejecución proyectado</td>
+</tr>
+<tr>
+<td>4. Lecturas completas</td>
+<td>Tracking por ID y por volumen, DTOs, compiladas, pooling, texto con DbString, listas de IDs, SQL idéntico y grafos</td>
+<td>Equivalencia, metadatos de parámetros y diagnóstico de planes documentados</td>
+</tr>
+<tr>
+<td>5. Escrituras</td>
+<td>Inserts, lotes secuenciales/TVP/EF, update/delete y restauración</td>
+<td>Estado inicial repetible, efectos correctos, payload y viajes registrados, control transaccional verificado por familia</td>
+</tr>
+<tr>
+<td>6. Evidencia</td>
+<td>Corridas Standard repetidas e informes</td>
+<td>Artefactos reproducibles y conclusiones con límites</td>
+</tr>
+<tr>
+<td>7. Automatización</td>
+<td>Alternancia de familias en el script y CI para build/pruebas/Smoke</td>
+<td>Fallos funcionales detienen la ejecución; resultados archivados</td>
+</tr>
+</tbody>
+</table></div>
+<p>Las pruebas de integración comprobarán valores, ausencia de filas, orden, precisión decimal, páginas vacías, grafos sin duplicados, IDs generados y filas realmente modificadas. Incluir filtros de texto con Unicode y longitud límite, listas de IDs vacías/duplicadas/mixtas y lotes de 100/1.000 filas con contenido y atomicidad equivalentes en las tres estrategias. Validar contra valores esperados del seed, además de comparar ambos ORM. Desactivar paralelismo para pruebas que compartan datos mutables.</p>
+<p>La CI compartida servirá para corrección y Smoke. Los umbrales de regresión de rendimiento se definirán únicamente después de tener una línea base estable en un host dedicado.</p>
+<h2 id="10-comandos-previstos">10. Comandos previstos</h2>
+<p>Los siguientes comandos son una guía para la implementación futura; todavía deben crearse los proyectos y el contrato CLI de la herramienta de base de datos.</p>
+<pre><code class="language-bash">dotnet new sln --name DapperVsEf --format slnx
+dotnet new classlib --name DapperVsEf.Contracts --output src/DapperVsEf.Contracts --framework net10.0
+dotnet new classlib --name DapperVsEf.Data --output src/DapperVsEf.Data --framework net10.0
+dotnet new console --name DapperVsEf.Database --output tools/DapperVsEf.Database --framework net10.0
+dotnet new console --name DapperVsEf.Benchmarks --output benchmarks/DapperVsEf.Benchmarks --framework net10.0
+dotnet new xunit --name DapperVsEf.IntegrationTests --output tests/DapperVsEf.IntegrationTests --framework net10.0
+dotnet sln DapperVsEf.slnx add src/*/*.csproj tools/*/*.csproj benchmarks/*/*.csproj tests/*/*.csproj
+</code></pre>
+<p>Después de configurar referencias, paquetes y variables de entorno:</p>
+<pre><code class="language-bash">docker compose up -d --wait
+dotnet restore DapperVsEf.slnx --locked-mode
+dotnet build DapperVsEf.slnx -c Release --no-restore
+dotnet run -c Release --project tools/DapperVsEf.Database -- prepare --target tests --profile smoke
+dotnet test DapperVsEf.slnx -c Release --no-build
+dotnet run -c Release --project tools/DapperVsEf.Database -- prepare --target bench --profile standard
+dotnet run -c Release --project benchmarks/DapperVsEf.Benchmarks -- --filter '*ReadById*'
+docker compose stop
+</code></pre>
+<p>El primer restore de implementación generará los archivos de bloqueo; <code>--locked-mode</code> se usará desde entonces. <code>prepare</code> deberá verificar el esquema y perfil existentes y rechazar diferencias que requieran reset, sin borrar datos silenciosamente.</p>
+<h2 id="11-checklist-de-aceptacion-final">11. Checklist de aceptación final</h2>
+<ul>
+<li class="check-item">[ ] La solución <code>.slnx</code> compila con el SDK .NET 10 fijado.</li>
+<li class="check-item">[ ] SQL Server inicia con Compose y su disponibilidad se comprueba mediante SQL.</li>
+<li class="check-item">[ ] El seed y los índices son comunes a ambos ORM y reproducibles.</li>
+<li class="check-item">[ ] Las pruebas confirman equivalencia funcional antes de medir.</li>
+<li class="check-item">[ ] Cada benchmark declara su contrato, parámetros y frontera de medición.</li>
+<li class="check-item">[ ] Las familias por ID y página incluyen el piso ADO.NET y el informe publica la sobrecarga absoluta de cada variante.</li>
+<li class="check-item">[ ] El tracking se mide por ID y en lecturas de 1.000 y 10.000 entidades.</li>
+<li class="check-item">[ ] Las escrituras de una sola sentencia corren en autocommit; solo los lotes usan transacción explícita.</li>
+<li class="check-item">[ ] El presupuesto de ejecución está proyectado y las combinaciones excluidas quedan registradas.</li>
+<li class="check-item">[ ] Los filtros de texto usan <code>DbString</code> y se verifican los metadatos efectivos de ambos ORM.</li>
+<li class="check-item">[ ] Los lotes incluyen Dapper secuencial, Dapper TVP y EF; sus viajes y costos de preparación quedan documentados.</li>
+<li class="check-item">[ ] Las listas de 10 y 100 IDs tienen resultados equivalentes y un diagnóstico separado de cardinalidad/caché de planes.</li>
+<li class="check-item">[ ] Las escrituras comienzan desde un estado controlado y no degradan corridas posteriores.</li>
+<li class="check-item">[ ] Se publican resultados originales, manifiesto del entorno y análisis por escenario.</li>
+<li class="check-item">[ ] El informe contrasta las hipótesis del README sin anticipar el ganador.</li>
+</ul>
+<p>El primer hito implementable comprende las fases 1 a 3: solución, contenedor, seed, script de ejecución y dos escenarios de lectura completos con su piso ADO.NET. A partir de esa base validada se amplía la matriz.</p></article>
+<footer>Versión HTML de <a href="PLAN-BENCHMARK.md">PLAN-BENCHMARK.md</a>. Para guardar como PDF, utiliza la opción Imprimir del navegador.</footer>
+</main>
+</div>
+</body>
+</html>
