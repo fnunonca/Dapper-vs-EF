@@ -1,0 +1,9 @@
+bin/
+obj/
+.env
+artifacts/
+BenchmarkDotNet.Artifacts/
+TestResults/
+*.user
+.vs/
+.idea/
