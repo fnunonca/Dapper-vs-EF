@@ -42,7 +42,7 @@ The script starts the container, restores in locked mode, builds in Release, pre
 | `--reset` | Allows dropping and recreating the lab databases when their state differs from the request. Without it the script refuses and changes nothing. |
 | `--skip-tests` | Skips the integration tests. |
 
-A full Standard run of the whole matrix with three repetitions takes a little over two hours on the reference machine. Keep the machine otherwise idle while it runs.
+A full Standard run of the whole matrix with three repetitions took 4 h 57 min on the reference machine (see `docs/results/2026-12-01-standard/`); the set-based delete family alone takes 35 minutes per repetition until `OrderItems (ProductId)` gets an index. Keep the machine otherwise idle while it runs.
 
 ## Output
 
