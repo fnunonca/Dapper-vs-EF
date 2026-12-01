@@ -16,7 +16,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # shellcheck disable=SC1091
 source scripts/env.sh
 
-ALL_FAMILIES=(ProductByIdDto ProductPage)
+ALL_FAMILIES=(ProductByIdDto ProductByIdEntity ProductsByName ProductsByIds ProductPage VolumeDto VolumeEntity
+  IdenticalSql OrderWithItems InsertSingle InsertBatch UpdateSingle UpdateSet DeleteSet)
 
 MODE=smoke
 PROFILE=smoke
@@ -71,6 +72,8 @@ fi
 echo "== dataset"
 dotnet "$TOOL" prepare --target bench --profile "$PROFILE" "${RESET[@]}"
 
+scripts/manifest.sh "$RUN_ID" "$MODE" "$PROFILE" "$RUNS" "${FAMILIES[*]}" > "$OUT/manifest.md"
+
 printf 'run\tfamily\tseconds\n' > "$OUT/durations.tsv"
 count=${#FAMILIES[@]}
 
@@ -87,5 +90,12 @@ for ((run = 1; run <= RUNS; run++)); do
   # Write benchmarks must leave the dataset exactly as prepared.
   dotnet "$TOOL" verify --target bench
 done
+
+echo "== diagnostics"
+pinned dotnet "$RUNNER" diagnose --out "$OUT"
+dotnet "$TOOL" verify --target bench
+
+echo "== report"
+python3 scripts/report.py "$OUT"
 
 echo "== done: $OUT"
