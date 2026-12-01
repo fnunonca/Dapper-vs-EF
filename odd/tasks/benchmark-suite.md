@@ -15,9 +15,9 @@ Branch: `feat/benchmark-suite`. Delivery strategy: `exception-ok` (assumption: n
 - [x] T3 (S1, phase 3, inline) By-ID and page reads in ADO.NET, Dapper and EF; equivalence tests; `scripts/benchmark.sh`; Smoke run; projected budget. Commit: 3a23633. Evidence: 11 tests passed; Smoke run exit 0; budget in L8.
 - [x] T4 (S1, phase 4, inline) Remaining read families and diagnostics pass. Commits: 11ba9f9, e020081. Evidence: 53 tests passed in total; `diagnostics.md` lists SQL, parameter declarations and plan-cache behavior.
 - [x] T5 (S1, phase 5, inline) Write families, restore procedure, transactional diagnostics. Commit: ff353e2. Evidence: write tests passed; `verify` reports the prepared checksum after all write families ran.
-- [x] T6 (S1, phase 6, inline) Repeated Standard runs, manifest and report. Commit: see `git log -- docs/results`. Evidence: run `2026-12-01-standard` exit 0, three repetitions of 14 families, dataset checksum verified after the run; results and analysis in `docs/results/2026-12-01-standard/`.
+- [x] T6 (S1, phase 6, inline) Repeated Standard runs, manifest and report. Commit: e52a830. Evidence: run `2026-12-01-standard` exit 0, three repetitions of 14 families, dataset checksum verified after the run; results and analysis in `docs/results/2026-12-01-standard/`.
 - [x] T7 (S1, phase 7, inline) Family alternation in the script and CI workflow. Commits: e020081 (alternation), f169843 (CI). Pending proof: the workflow has not run on GitHub (nothing was pushed).
-- [ ] T8 (S2, inline) Email the results.
+- [x] T8 (S2, inline) Email the results. Evidence: Gmail message `1a233e1cca9e32ef` sent on 2026-12-01 with analysis, report, diagnostics, manifest and raw exports attached.
 
 Route evidence: no Writer trigger reason (units are sequential and share files), so every task is written inline.
 
