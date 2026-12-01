@@ -37,9 +37,9 @@ cat <<EOF
 ## Client
 
 - SDK: $(dotnet --version)
-- Runtime: $(dotnet --list-runtimes | rg '^Microsoft.NETCore.App 10' | tail -n 1 | cut -d' ' -f1,2)
+- Runtime: $(dotnet --list-runtimes | awk '$1 == "Microsoft.NETCore.App" && $2 ~ /^10\./ {v = $1 " " $2} END {print v}')
 - OS: $(. /etc/os-release && echo "$PRETTY_NAME"), kernel $(uname -r), $(uname -m)
-- CPU: $(LC_ALL=C lscpu | rg 'Model name' | sd '^[^:]+:\s*' ''), $(nproc) logical CPUs
+- CPU: $(LC_ALL=C lscpu | awk -F': +' '/Model name/ {print $2; exit}'), $(nproc) logical CPUs
 - CPU governor: $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo unknown)
 - RAM: $(free -g | awk 'NR==2 {print $2}') GiB total
 - Docker: $(docker version --format '{{.Server.Version}}'), Compose $(docker compose version --short)
