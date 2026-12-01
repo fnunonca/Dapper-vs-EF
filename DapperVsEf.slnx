@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/DapperVsEf.Benchmarks/DapperVsEf.Benchmarks.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/DapperVsEf.Contracts/DapperVsEf.Contracts.csproj" />
+    <Project Path="src/DapperVsEf.Data/DapperVsEf.Data.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DapperVsEf.IntegrationTests/DapperVsEf.IntegrationTests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/DapperVsEf.Database/DapperVsEf.Database.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,43 @@
+name: ci
+
+# Correctness only: build, equivalence tests and a Smoke run of every benchmark family.
+# Shared runners are too noisy for performance thresholds; those need a dedicated host and
+# a stable baseline first.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Generate a throwaway SQL Server password
+        run: echo "MSSQL_SA_PASSWORD=Ci_$(openssl rand -hex 12)_aA1" >> "$GITHUB_ENV"
+
+      # Compose, locked restore, Release build, integration tests, Smoke benchmarks,
+      # diagnostic pass and report. Any functional failure fails the job.
+      - name: Tests and Smoke benchmarks
+        run: scripts/benchmark.sh --mode smoke --profile smoke --run-id "ci-${{ github.run_id }}"
+
+      - name: Archive results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-smoke-${{ github.run_id }}
+          path: artifacts/runs/
+          if-no-files-found: warn
+
+      - name: Stop SQL Server
+        if: always()
+        run: docker compose down --volumes
